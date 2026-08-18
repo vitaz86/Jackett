@@ -202,17 +202,19 @@ namespace Jackett.Common.Services
 
         public void CleanupTempDir()
         {
-            var tempDir = Path.GetTempPath();
+            // Clean the dedicated Updates folder and leftover OS-temp directories from older Jackett versions
+            CleanupJackettUpdateDirectories(EnvironmentUtil.GetUpdateStagingRoot(EnvironmentUtil.JackettInstallationPath()));
+            CleanupJackettUpdateDirectories(Path.GetTempPath());
+        }
 
-            if (!Directory.Exists(tempDir))
-            {
-                logger.Error($"Temp dir doesn't exist: {tempDir}");
+        private void CleanupJackettUpdateDirectories(string parentDir)
+        {
+            if (string.IsNullOrWhiteSpace(parentDir) || !Directory.Exists(parentDir))
                 return;
-            }
 
             try
             {
-                var d = new DirectoryInfo(tempDir);
+                var d = new DirectoryInfo(parentDir);
                 foreach (var dir in d.GetDirectories("JackettUpdate-*"))
                 {
                     try
@@ -228,7 +230,35 @@ namespace Jackett.Common.Services
             }
             catch (Exception e)
             {
-                logger.Error($"Unexpected error while deleting temp files from: {tempDir}\n{e}");
+                logger.Error($"Unexpected error while deleting temp files from: {parentDir}\n{e}");
+            }
+        }
+
+        private string CreateUpdateStagingDirectory(string version)
+        {
+            var folderName = "JackettUpdate-" + version + "-" + DateTime.Now.Ticks;
+            var stagingRoot = EnvironmentUtil.GetUpdateStagingRoot(EnvironmentUtil.JackettInstallationPath());
+
+            try
+            {
+                Directory.CreateDirectory(stagingRoot);
+                var tempDir = Path.Combine(stagingRoot, folderName);
+                if (Directory.Exists(tempDir))
+                    Directory.Delete(tempDir, true);
+
+                Directory.CreateDirectory(tempDir);
+                logger.Info($"Using update staging directory: {tempDir}");
+                return tempDir;
+            }
+            catch (Exception e)
+            {
+                var fallbackDir = Path.Combine(Path.GetTempPath(), folderName);
+                logger.Warn($"Unable to use Jackett Updates directory '{stagingRoot}', falling back to '{fallbackDir}'. {e.Message}");
+                if (Directory.Exists(fallbackDir))
+                    Directory.Delete(fallbackDir, true);
+
+                Directory.CreateDirectory(fallbackDir);
+                return fallbackDir;
             }
         }
 
@@ -266,14 +296,7 @@ namespace Jackett.Common.Services
                 data = await client.GetResultAsync(new WebRequest() { Url = data.RedirectingTo, EmulateBrowser = true, Type = RequestType.GET });
             }
 
-            var tempDir = Path.Combine(Path.GetTempPath(), "JackettUpdate-" + version + "-" + DateTime.Now.Ticks);
-
-            if (Directory.Exists(tempDir))
-            {
-                Directory.Delete(tempDir, true);
-            }
-
-            Directory.CreateDirectory(tempDir);
+            var tempDir = CreateUpdateStagingDirectory(version);
 
             if (isWindows)
             {

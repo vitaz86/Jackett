@@ -25,6 +25,22 @@ namespace Jackett.Common.Utils
             return Assembly.GetEntryAssembly()?.Location;
         }
 
+        /// <summary>
+        /// Directory used to download and extract Jackett updates.
+        /// Windows Defender frequently flags JackettUpdater.dll as a heuristic Trojan when it is extracted
+        /// under the system temp folder (C:\Windows\SystemTemp when Jackett runs as a Windows service).
+        /// Staging updates beside the Jackett install keeps them out of that high-risk location and
+        /// makes a Windows Security folder exclusion straightforward.
+        /// Falls back to the OS temp directory when <paramref name="installPath"/> is unknown.
+        /// </summary>
+        public static string GetUpdateStagingRoot(string installPath)
+        {
+            if (string.IsNullOrWhiteSpace(installPath))
+                return Path.GetTempPath();
+
+            return Path.Combine(installPath, "Updates");
+        }
+
         public static bool IsWindows => Environment.OSVersion.Platform == PlatformID.Win32NT;
 
         public static bool IsDebug
