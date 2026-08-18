@@ -722,6 +722,8 @@ Prior versions of Jackett are no longer supported.
 
 7. You are now ready to begin adding trackers
 
+**Windows Security / Defender:** Windows Defender sometimes reports Jackett's updater (`JackettUpdater.dll`) as `Trojan:MSIL/Barys.ABR!MTB`. This is a known heuristic false positive, not malware in this repository. See [Windows Defender false positive](#windows-defender-false-positive).
+
 **Service Management:**
 - When installed as a service, the tray icon acts as a way to open, start, or stop Jackett
 - If not installed as a service, Jackett will run its web server from the tray tool
@@ -1396,6 +1398,31 @@ systemctl status jackett.service
 - Ensure port 9117 is not blocked by your firewall
 - On Linux: `sudo ufw allow 9117`
 - On Windows: Check Windows Defender Firewall settings
+
+#### Windows Defender false positive
+
+Windows Security (Defender) on Windows 10/11 sometimes quarantines Jackett as `Trojan:MSIL/Barys.ABR!MTB` (or a similar generic MSIL heuristic). This is **not** a Trojan in the Jackett source or releases.
+
+Defender is matching the updater's normal behavior: it downloads a release zip, extracts it, replaces executables, and restarts Jackett. Unsigned .NET assemblies that do this are a common false-positive class. The detection is usually against `JackettUpdater.dll`, often while an update is extracted under `C:\Windows\SystemTemp\` (the temp folder used when Jackett runs as a Windows service).
+
+Jackett now stages updates under `%ProgramData%\Jackett\Updates\` instead of the system temp folder so Defender is less aggressive and a folder exclusion is easy to add.
+
+**If Defender already quarantined files:**
+
+1. Restore `JackettUpdater.dll` from Windows Security → Protection history (or reinstall Jackett).
+2. Add a folder exclusion for `%ProgramData%\Jackett` (covers the install and the `Updates` staging directory).
+3. Optionally also exclude `%ProgramData%\Jackett\JackettUpdater.dll`.
+
+PowerShell (Run as Administrator):
+
+```powershell
+Add-MpPreference -ExclusionPath "$env:ProgramData\Jackett"
+Add-MpPreference -ExclusionPath "$env:ProgramData\Jackett\JackettUpdater.dll"
+```
+
+You can also [submit the file to Microsoft as a false positive](https://www.microsoft.com/en-us/wdsi/filesubmission).
+
+**Other options:** disable Jackett auto-updates and install new versions manually from [GitHub Releases](https://github.com/Jackett/Jackett/releases), or run Jackett in Docker.
 
 #### No Search Results
 

@@ -40,7 +40,9 @@ Name: "windowsService"; Description: "Install as a Windows Service"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Dirs]  
-Name: "{commonappdata}\Jackett"; Permissions: everyone-modify 
+Name: "{commonappdata}\Jackett"; Permissions: everyone-modify
+; Stable update staging folder (avoids C:\Windows\SystemTemp, which Windows Defender treats as high-risk)
+Name: "{commonappdata}\Jackett\Updates"; Permissions: everyone-modify 
 
 [Files]
 Source: "{#MySourceFolder}\*"; DestDir: "{commonappdata}\Jackett"; Flags: ignoreversion recursesubdirs createallsubdirs; Permissions: everyone-modify
